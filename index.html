@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мониторинг качества воздуха — Новосибирск</title>
+    <link rel="icon" type="image/png" href="favicon.ico">
+    <link rel="shortcut icon" href="favicon.ico">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1e3c72;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #1e3c72;
+            padding-left: 12px;
+        }
+
+        .aqi-value {
+            font-size: 60px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .aqi-category {
+            text-align: center;
+            font-size: 18px;
+            margin-top: 5px;
+        }
+
+        .aqi-good { color: #4CAF50; }
+        .aqi-poor { color: #f44336; }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .metric-card {
+            background: #f0f0f0;
+            border-radius: 10px;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .metric-name {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .metric-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #1e3c72;
+        }
+
+        .forecast-box {
+            background: #667eea;
+            color: white;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 40px; 
+        }
+
+        .forecast-aqi {
+            font-size: 50px;
+            font-weight: bold;
+        }
+
+        #map {
+            height: 400px;
+            border-radius: 15px;
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css"/>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js"></script>
+</head>
+<body>
+
+<div class="container">
+    <!-- Блок: Сегодня -->
+    <div class="card">
+        <div class="card-title">Сегодня, 3 июня 2026</div>
+        <div class="aqi-value aqi-good">34</div>
+        <div class="aqi-category">Качество воздуха: хорошее</div>
+        
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-name">PM2.5</div>
+                <div class="metric-value">9.0</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-name">PM10</div>
+                <div class="metric-value">15.0</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-name">NO₂</div>
+                <div class="metric-value">13.0</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-name">O₃</div>
+                <div class="metric-value">60.0</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-name">SO₂</div>
+                <div class="metric-value">1.0</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-name">CO</div>
+                <div class="metric-value">108.0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Блок: Завтра -->
+    <div class="forecast-box">
+        <div style="font-size: 16px;">Завтра, 4 июня 2026</div>
+        <div class="forecast-aqi">35</div>
+        <div style="font-size: 16px;">Качество воздуха: хорошее</div>
+    </div>
+
+    <!-- Блок: Карта -->
+    <div class="card">
+        <div class="card-title">Карта загрязнения по районам Новосибирска</div>
+        <div id="map"></div>
+    </div>
+</div>
+
+<script>
+    const districts = [
+        { name: "Центральный", lat: 55.0302, lon: 82.9204, aqi: 34 },
+        { name: "Ленинский", lat: 54.9900, lon: 82.8900, aqi: 36 },
+        { name: "Октябрьский", lat: 55.0500, lon: 82.9500, aqi: 32 },
+        { name: "Кировский", lat: 55.0100, lon: 82.8600, aqi: 35 },
+        { name: "Советский", lat: 54.9800, lon: 83.0000, aqi: 30 },
+        { name: "Калининский", lat: 55.0700, lon: 82.9000, aqi: 37 },
+        { name: "Дзержинский", lat: 55.0600, lon: 82.9400, aqi: 33 },
+        { name: "Заельцовский", lat: 55.0800, lon: 82.8700, aqi: 31 }
+    ];
+
+    function getColor(aqi) {
+        if (aqi <= 50) return 'green';
+        if (aqi <= 100) return 'orange';
+        if (aqi <= 150) return 'red';
+        return 'darkred';
+    }
+
+    function getCategory(aqi) {
+        if (aqi <= 50) return 'Хорошее';
+        if (aqi <= 100) return 'Среднее';
+        if (aqi <= 150) return 'Плохое';
+        return 'Вредное';
+    }
+
+    const map = L.map('map').setView([55.0302, 82.9204], 12);
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap',
+        subdomains: 'abcd',
+        maxZoom: 19
+    }).addTo(map);
+
+    districts.forEach(district => {
+        const color = getColor(district.aqi);
+        const category = getCategory(district.aqi);
+        const radius = 8 + district.aqi / 6;
+        
+        L.circleMarker([district.lat, district.lon], {
+            radius: radius,
+            fillColor: color,
+            color: 'white',
+            weight: 2,
+            fillOpacity: 0.7
+        }).bindPopup(`
+            <b>${district.name}</b><br>
+            AQI: ${district.aqi}<br>
+            Качество: ${category}
+        `).addTo(map);
+    });
+
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function() {
+        const div = L.DomUtil.create('div');
+        div.style.background = 'white';
+        div.style.padding = '8px';
+        div.style.borderRadius = '8px';
+        div.style.fontSize = '12px';
+        div.style.boxShadow = '0 0 8px rgba(0,0,0,0.2)';
+        div.innerHTML = `
+            <b>Качество воздуха</b><br>
+            <span style="color:green">●</span> Хорошее (≤50)<br>
+            <span style="color:orange">●</span> Среднее (51-100)<br>
+            <span style="color:red">●</span> Плохое (101-150)<br>
+            <span style="color:darkred">●</span> Вредное (>150)
+        `;
+        return div;
+    };
+    legend.addTo(map);
+</script>
+
+</body>
+</html>
